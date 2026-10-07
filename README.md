@@ -16,7 +16,10 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 - Playable boy with run and jump, who automatically grabs and climbs
   ledges within reach.
 - Fluid procedural animation blended between poses: skids when turning
-  around, knees absorbing landings, flailing during long falls, head
+  around, a jump that springs, tucks and reaches for the ground, a climb
+  where the hands stay gripped on the edge while the boy hangs, pulls
+  himself up and mantles over, knees absorbing landings, flailing during
+  long falls, head
   following the motion, and when left alone the boy glances around
   then sits down.
 - Crouching and crawling, needed to get under a low rock passage.

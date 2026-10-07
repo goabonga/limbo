@@ -17,7 +17,8 @@ const STEP = 10;
 const SNAP = 12;
 const COYOTE = 0.08;
 const JUMP_BUFFER = 0.12;
-const CLIMB_TIME = 0.55;
+const CLIMB_TIME = 0.8;
+const ARM = 9.5;
 const FALL_KILL = 1150;
 const HAND = 50;
 const ROPE_REACH = 16;
@@ -34,6 +35,18 @@ const approach = (v, target, delta) => (v < target ? Math.min(v + delta, target)
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
+
+// Two-bone arm reaching from a shoulder to a target; the elbow bends backward.
+function reach(sx, sy, tx, ty) {
+  const dx = tx - sx;
+  const dy = ty - sy;
+  const d = Math.min(Math.hypot(dx, dy), ARM * 2 - 0.01);
+  const base = Math.atan2(dx, dy);
+  const alpha = Math.acos(d / (ARM * 2));
+  const back = Math.sin(base + alpha) < Math.sin(base - alpha) ? 1 : -1;
+  const upper = base + alpha * back;
+  return [upper, -2 * alpha * back];
+}
 
 // Blends two poses of identical shape (numbers and nested arrays).
 function blend(from, to, t) {
@@ -76,6 +89,17 @@ export class Player {
     this.rope = null;
     this.ropeD = 0;
     this.ropeCooldown = 0;
+  }
+
+  drawArm(b, upper, elbow) {
+    const ex = Math.sin(upper) * ARM;
+    const ey = -14 + Math.cos(upper) * ARM;
+    const fore = upper + elbow;
+    b.limb(0, -14, ex, ey, 3.4);
+    const hx = ex + Math.sin(fore) * ARM;
+    const hy = ey + Math.cos(fore) * ARM;
+    b.limb(ex, ey, hx, hy, 3);
+    b.circle(hx, hy, 2.1, 8);
   }
 
   // Collision height: lower while crouching.
@@ -276,7 +300,7 @@ export class Player {
       const tx = cx + f * (W / 2 + 4);
       if (colliders.some((o) => o !== s && this.overlaps(o, tx, s.y - 0.5))) continue;
       this.state = 'climb';
-      this.climb = { t: 0, x0: cx - (f * W) / 2, y0: s.y + H + 2, x1: tx, y1: s.y };
+      this.climb = { t: 0, cx, cy: s.y, xs: this.x, ys: this.y, x0: cx - f * (W / 2 + 5), y0: s.y + 38, x1: tx, y1: s.y };
       this.x = this.climb.x0;
       this.y = this.climb.y0;
       this.vx = 0;
@@ -329,36 +353,61 @@ export class Player {
     this.followRope();
   }
 
+  // Catch the edge, hang, pull up to the chest, then mantle over the top.
   updateClimb(dt) {
     const c = this.climb;
     c.t += dt;
     const p = clamp01(c.t / CLIMB_TIME);
-    this.y = lerp(c.y0, c.y1, smooth(clamp01((p - 0.15) / 0.6)));
-    this.x = lerp(c.x0, c.x1, smooth(clamp01((p - 0.55) / 0.45)));
+    if (p < 0.18) {
+      const q = p / 0.18;
+      this.x = lerp(c.xs, c.x0, smooth(q));
+      this.y = lerp(c.ys, c.y0, smooth(q)) + Math.sin(q * Math.PI) * 4;
+    } else if (p < 0.6) {
+      this.x = c.x0;
+      this.y = lerp(c.y0, c.y1 + 22, smooth((p - 0.18) / 0.42));
+    } else {
+      const q = (p - 0.6) / 0.4;
+      this.x = lerp(c.x0, c.x1, smooth(q));
+      this.y = lerp(c.y1 + 22, c.y1, smooth(clamp01(q / 0.6)));
+    }
     if (p >= 1) {
       this.state = 'normal';
       this.onGround = true;
     }
   }
 
+
   pose() {
     const k = Math.min(1, Math.abs(this.vx) / RUN);
     const t = this.time;
     const breath = Math.sin(t * 2.2);
     const p = {
-      lean: 0, bob: breath * 0.5, hip: -19, tilt: 0, look: 0,
+      lean: 0, bob: breath * 0.5, hip: -19, tilt: 0, look: 0, stretch: 1, ik: 0, hx: 0, hy: 0,
       legs: [[0.08, 0.1], [-0.08, 0.1]],
       arms: [[0.08 + breath * 0.03, 0.25], [-0.08 - breath * 0.03, 0.25]],
     };
     if (this.state === 'climb') {
-      const c = clamp01(this.climb.t / CLIMB_TIME);
-      const pull = smooth(clamp01((c - 0.15) / 0.6));
-      const swing = Math.sin(t * 9) * 0.15 * (1 - pull);
-      p.arms = [[3.0 - pull * 1.7, 0.1 + pull * 1.2], [2.85 - pull * 1.7, 0.15 + pull * 1.1]];
-      p.legs = [[0.1 + swing + pull * 1.1, 0.2 + pull * 1.5], [-0.15 - swing, 0.2 + pull * 0.5]];
-      p.lean = 0.35 * pull;
-      p.tilt = -0.2 + pull * 0.25;
-      p.look = -0.2 * (1 - pull);
+      const c = this.climb;
+      const q = clamp01(c.t / CLIMB_TIME);
+      const caught = Math.sin(clamp01(q / 0.18) * Math.PI);
+      const pull = smooth(clamp01((q - 0.18) / 0.42));
+      const mantle = smooth(clamp01((q - 0.6) / 0.4));
+      // Hands stay pinned on the edge while the body moves.
+      p.ik = 1 - smooth(clamp01((q - 0.86) / 0.14));
+      p.hx = (c.cx + this.facing * 2 - this.x) * this.facing;
+      p.hy = c.cy - 2 - this.y;
+      p.arms = [[3.0, 0.1], [2.9, 0.15]];
+      const swing = caught * 0.5 * (1 - pull);
+      const scrabble = Math.sin(t * 20) * 0.3 * pull * (1 - mantle);
+      p.legs = [
+        [0.2 + swing + pull * 0.9 + mantle * 0.45 + scrabble, 0.3 + pull * 1.3 + mantle * 0.5],
+        [-0.1 + swing * 0.6 - scrabble - mantle * 0.35, 0.2 + pull * 0.6 - mantle * 0.3],
+      ];
+      p.hip = -19 + mantle * (1 - mantle) * 12;
+      p.lean = -0.22 * (1 - pull) + pull * 0.3 + mantle * (1 - mantle) * 1.4;
+      p.tilt = -0.6 * (1 - pull) + 0.15 * mantle * (1 - mantle) * 4;
+      p.look = 0.5 * (1 - pull);
+      p.stretch = 1 + 0.05 * (1 - pull);
     } else if (this.crouching) {
       const phi = this.stride / 6;
       const s = Math.sin(phi) * k;
@@ -392,23 +441,32 @@ export class Player {
       p.arms = [[2.6 + drift, 0.2], [2.3 - drift, 0.3]];
       p.tilt = 0.3;
     } else if (!this.onGround) {
-      if (this.vy < -150) {
-        p.legs = [[0.8, 1.4], [-0.25, 0.5]];
-        p.arms = [[-0.8, 0.5], [1.3, 0.6]];
-        p.tilt = -0.15;
-        p.look = 0.3;
-      } else if (this.vy < 450) {
-        p.legs = [[0.5, 0.9], [-0.15, 0.4]];
-        p.arms = [[1.6, 0.3], [2.2, 0.3]];
-      } else {
+      // u: 0 at take-off, 0.5 at the apex, 1 when falling fast.
+      const u = clamp01((this.vy + JUMP) / (2 * JUMP));
+      const spread = Math.min(1, Math.abs(this.vx) / RUN);
+      const tuck = Math.sin(u * Math.PI);
+      const fall = clamp01((u - 0.5) * 2);
+      const lead = [0.25 + 0.65 * tuck + 0.3 * spread * (1 - fall), 0.35 + 1.25 * tuck];
+      const trail = [-0.15 - 0.55 * spread * (1 - tuck) + 0.2 * tuck, 0.25 + 0.9 * tuck];
+      p.legs = [
+        [lerp(lead[0], 0.3, fall * 0.7), lerp(lead[1], 0.4, fall * 0.7)],
+        [lerp(trail[0], -0.05, fall * 0.7), lerp(trail[1], 0.3, fall * 0.7)],
+      ];
+      const takeoff = [[2.7, 0.15], [1.9, 0.35]];
+      const apex = [[1.7, 0.5], [1.15, 0.65]];
+      const falling = [[2.35, 0.3], [2.75, 0.2]];
+      p.arms = u < 0.5 ? blend(takeoff, apex, u * 2) : blend(apex, falling, fall);
+      p.lean = 0.15 * spread * (1 - u) - 0.05 * fall;
+      p.tilt = lerp(-0.25, 0.18, u);
+      p.look = lerp(0.5, -0.3, u);
+      p.stretch = 1 + 0.07 * clamp01(1 - u * 2.5);
+      if (this.vy > 700) {
         // Long fall: arms and legs flail.
         const f = t * 16;
-        p.legs = [[0.35 + Math.sin(f) * 0.3, 0.6], [-0.1 - Math.sin(f) * 0.3, 0.3]];
-        p.arms = [[2.5 + Math.sin(f) * 0.5, 0.3], [2.1 + Math.sin(f + 2) * 0.5, 0.4]];
-        p.tilt = 0.2;
-        p.look = -0.4;
+        const k2 = clamp01((this.vy - 700) / 300);
+        p.legs = blend(p.legs, [[0.35 + Math.sin(f) * 0.35, 0.6], [-0.1 - Math.sin(f) * 0.35, 0.3]], k2);
+        p.arms = blend(p.arms, [[2.5 + Math.sin(f) * 0.5, 0.3], [2.1 + Math.sin(f + 2) * 0.5, 0.4]], k2);
       }
-      p.lean = 0.08;
     } else if (this.turnT > 0) {
       // Skidding to turn around.
       p.lean = -0.3;
@@ -453,6 +511,7 @@ export class Player {
       p.arms = p.arms.map(([upper, elbow]) => [upper + 0.5 * s, elbow + 0.3 * s]);
       p.lean += 0.25 * s;
       p.tilt += 0.1 * s;
+      p.stretch -= 0.08 * s;
     }
     return p;
   }
@@ -469,7 +528,7 @@ export class Player {
       else if (this.state === 'wake') lying = 1 - smooth(clamp01(this.wakeT / WAKE_TIME));
       b.translate(this.x, this.y - 6 * lying).rotate((-Math.PI / 2) * lying);
     }
-    b.scale(this.facing, 1);
+    b.scale(this.facing, p.stretch);
     b.style(0.01, 0.02);
     const hip = [0, p.hip + p.bob];
     for (const [thigh, knee] of p.legs) {
@@ -481,20 +540,29 @@ export class Player {
     }
     b.push().translate(hip[0], hip[1]).rotate(p.lean);
     b.taper(0, 1, 0, -17, 7.5, 9.5);
-    for (const [upper, elbow] of p.arms) {
-      const ex = Math.sin(upper) * 8.5;
-      const ey = -14 + Math.cos(upper) * 8.5;
-      const fore = upper + elbow;
-      b.limb(0, -14, ex, ey, 3.4);
-      b.limb(ex, ey, ex + Math.sin(fore) * 8.5, ey + Math.cos(fore) * 8.5, 3);
-    }
+    // Hand target in the torso frame, for arms gripping a ledge.
+    const cos = Math.cos(p.lean);
+    const sin = Math.sin(p.lean);
+    const tx = p.hx - hip[0];
+    const ty = p.hy / p.stretch - hip[1];
+    const handX = tx * cos + ty * sin;
+    const handY = -tx * sin + ty * cos;
+    p.arms.forEach(([upper, elbow], i) => {
+      if (p.ik > 0) {
+        const [iu, ie] = reach(0, -14, handX - i * 3, handY);
+        upper = lerp(upper, iu, p.ik);
+        elbow = lerp(elbow, ie, p.ik);
+      }
+      this.drawArm(b, upper, elbow);
+    });
     // Scarf trailing in the wind, tied at the neck.
     const flutter = 0.35 + Math.min(1, Math.abs(this.vx) / RUN) * 0.65;
+    const lift = this.onGround ? 0 : Math.max(-1.5, Math.min(1.5, -this.vy / 400));
     let sx = -2;
     let sy = -16;
     for (let i = 1; i <= 5; i++) {
       const nx = -2 - i * 4.2 * flutter;
-      const ny = -16 + i * (1.6 - flutter) + Math.sin(this.time * 9 - i * 0.9) * 1.4 * flutter;
+      const ny = -16 + i * (1.6 - flutter + lift) + Math.sin(this.time * 9 - i * 0.9) * 1.4 * flutter;
       b.taper(sx, sy, nx, ny, 4.2 - i * 0.5, 3.8 - i * 0.55);
       sx = nx;
       sy = ny;
@@ -502,8 +570,10 @@ export class Player {
     // Head, pivoting on the neck, with a pointed hood and its tassel.
     b.push().translate(0, -17).rotate(p.tilt).translate(0, 17);
     b.circle(1.5, -27, 11, 22);
-    b.tri(-3, -37.5, -8.5, -28, -17, -44);
-    b.circle(-17.5, -44.5, 2.4, 8);
+    const tipX = -17 - Math.min(4, Math.abs(this.vx) / 60);
+    const tipY = -44 + lift * 4;
+    b.tri(-3, -37.5, -8.5, -28, tipX, tipY);
+    b.circle(tipX - 0.5, tipY - 0.5, 2.4, 8);
     let open = this.time % 4.3 < 0.12 ? 0 : 1;
     if (this.state === 'asleep') open = clamp01((this.time - EYES_OPEN_AT) / 0.4);
     const glow = this.alive ? Math.min(1, open * 3) : Math.max(0, 1 - this.deadTime / 1.2);
