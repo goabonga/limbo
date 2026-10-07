@@ -22,10 +22,13 @@ void main() {
 
 const GEOMETRY_VS = `#version 300 es
 layout(location = 0) in vec2 a_pos;
-layout(location = 1) in vec3 a_style;
+layout(location = 1) in vec3 a_color;
+layout(location = 2) in vec2 a_style;
 uniform vec4 u_view;
-out vec3 v_style;
+out vec3 v_color;
+out vec2 v_style;
 void main() {
+  v_color = a_color;
   v_style = a_style;
   vec2 p = (a_pos - u_view.xy) * u_view.zw;
   gl_Position = vec4(p.x, -p.y, 0.0, 1.0);
@@ -33,13 +36,14 @@ void main() {
 
 const GEOMETRY_FS = `#version 300 es
 precision highp float;
-in vec3 v_style;
+in vec3 v_color;
+in vec2 v_style;
 uniform vec2 u_res;
 out vec4 o_color;
 ${FOG}
 void main() {
-  vec3 c = mix(vec3(v_style.x), fogColor(gl_FragCoord.xy / u_res), v_style.y);
-  o_color = vec4(c, v_style.z);
+  vec3 c = mix(v_color, fogColor(gl_FragCoord.xy / u_res), v_style.x);
+  o_color = vec4(c, v_style.y);
 }`;
 
 const SKY_FS = `#version 300 es

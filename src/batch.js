@@ -1,13 +1,13 @@
 // Triangle batch for flat silhouettes. Each vertex carries its position and
-// a style: shade (gray level), fog (how much it fades into the fog) and alpha.
-const STRIDE = 5;
+// a style: color, fog (how much it fades into the fog) and alpha.
+const STRIDE = 7;
 
 export class Batch {
   constructor(gl, capacity = 4096) {
     this.gl = gl;
     this.data = new Float32Array(capacity * STRIDE);
     this.count = 0;
-    this.shade = 0;
+    this.rgb = [0, 0, 0];
     this.fog = 0;
     this.alpha = 1;
     this.m = [1, 0, 0, 1, 0, 0];
@@ -21,6 +21,8 @@ export class Batch {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, STRIDE * 4, 0);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE * 4, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, STRIDE * 4, 20);
     gl.bindVertexArray(null);
   }
 
@@ -31,8 +33,13 @@ export class Batch {
     return this;
   }
 
+  // Gray level.
   style(shade, fog = this.fog, alpha = 1) {
-    this.shade = shade;
+    return this.color(shade, shade, shade, fog, alpha);
+  }
+
+  color(r, g, b, fog = this.fog, alpha = 1) {
+    this.rgb = [r, g, b];
     this.fog = fog;
     this.alpha = alpha;
     return this;
@@ -86,9 +93,11 @@ export class Batch {
     const o = this.count * STRIDE;
     this.data[o] = m[0] * x + m[2] * y + m[4];
     this.data[o + 1] = m[1] * x + m[3] * y + m[5];
-    this.data[o + 2] = this.shade;
-    this.data[o + 3] = this.fog;
-    this.data[o + 4] = this.alpha;
+    this.data[o + 2] = this.rgb[0];
+    this.data[o + 3] = this.rgb[1];
+    this.data[o + 4] = this.rgb[2];
+    this.data[o + 5] = this.fog;
+    this.data[o + 6] = this.alpha;
     this.count++;
   }
 
