@@ -10,6 +10,10 @@ export const level = {
     [1600, 0], [2400, 0], [2700, -6], [3000, -14], [3300, 0], [3700, 6],
     [4100, 0], [4800, 0], [5300, 0], [5700, -10], [6400, -24], [7600, -40],
   ],
+  // Rocks, ledges and overhangs: axis-aligned rectangles (x, y = top-left).
+  solids: [
+    { x: 880, y: -110, w: 170, h: 160 },
+  ],
 };
 
 export const GROUND_SHADE = 0.02;
@@ -45,6 +49,21 @@ export function buildLevel(gl, data) {
     b.tri(x - 1.6, y + 2, x + 1.6, y + 2, x + rnd.range(-0.6, 0.6) * h, y - h);
     if (rnd() < 0.03) b.ellipse(x, y + 1, rnd.range(4, 12), rnd.range(2, 5), 10);
   }
+  for (const s of data.solids) rock(b, rnd, s);
   b.upload(gl.STATIC_DRAW);
   return b;
+}
+
+// Rectangle with a rough outline that never exceeds its collision box.
+function rock(b, rnd, s) {
+  b.rect(s.x, s.y, s.w, s.h);
+  for (let y = s.y + 8; y < s.y + s.h - 4; y += rnd.range(10, 26)) {
+    const d = rnd.range(3, 9);
+    b.tri(s.x, y, s.x, y + d * 2, s.x + d, y + d);
+    b.tri(s.x + s.w, y, s.x + s.w, y + d * 2, s.x + s.w - d, y + d);
+  }
+  for (let x = s.x + 2; x < s.x + s.w - 2; x += rnd.range(3, 7)) {
+    const h = rnd.range(2, 9);
+    b.tri(x - 1.4, s.y + 1, x + 1.4, s.y + 1, x + rnd.range(-3, 3), s.y - h);
+  }
 }

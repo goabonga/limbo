@@ -1,0 +1,219 @@
+export const PLAYER_WIDTH = 20;
+export const PLAYER_HEIGHT = 56;
+
+const W = PLAYER_WIDTH;
+const H = PLAYER_HEIGHT;
+const RUN = 190;
+const ACCEL_GROUND = 1500;
+const ACCEL_AIR = 700;
+const GRAVITY = 2000;
+const JUMP = 560;
+const MAX_FALL = 1500;
+const STEP = 10;
+const SNAP = 12;
+const COYOTE = 0.08;
+const JUMP_BUFFER = 0.12;
+const CLIMB_TIME = 0.55;
+
+const approach = (v, target, delta) => (v < target ? Math.min(v + delta, target) : Math.max(v - delta, target));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+
+export class Player {
+  constructor(x, y) {
+    this.reset(x, y);
+  }
+
+  reset(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = 1;
+    this.onGround = true;
+    this.state = 'normal';
+    this.airTime = 0;
+    this.jumpBuffer = 0;
+    this.stride = 0;
+    this.time = 0;
+    this.climb = null;
+  }
+
+  overlaps(s, x = this.x, y = this.y) {
+    return x - W / 2 < s.x + s.w && x + W / 2 > s.x && y - H < s.y + s.h && y > s.y + 0.01;
+  }
+
+  update(dt, input, world) {
+    this.time += dt;
+    if (this.state === 'climb') {
+      this.updateClimb(dt);
+      return;
+    }
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir) this.facing = dir;
+    this.vx = approach(this.vx, dir * RUN, (this.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
+
+    this.jumpBuffer = input.jumpPressed ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt);
+    this.airTime = this.onGround ? 0 : this.airTime + dt;
+    if (this.jumpBuffer > 0 && this.airTime < COYOTE) {
+      this.vy = -JUMP;
+      this.onGround = false;
+      this.airTime = COYOTE;
+      this.jumpBuffer = 0;
+    }
+    this.vy = Math.min(this.vy + GRAVITY * dt, MAX_FALL);
+
+    this.moveX(this.vx * dt, world);
+    this.moveY(this.vy * dt, world);
+    if (!this.onGround) this.tryLedge(world);
+    if (this.onGround) this.stride += Math.abs(this.vx) * dt;
+  }
+
+  moveX(dx, world) {
+    if (!dx) return;
+    const sign = Math.sign(dx);
+    let nx = this.x + dx;
+    if (world.ground(nx + (sign * W) / 2) < this.y - STEP) {
+      this.vx = 0;
+      return;
+    }
+    for (const s of world.colliders()) {
+      if (!this.overlaps(s, nx, this.y)) continue;
+      if (this.onGround && s.y >= this.y - STEP) {
+        this.y = s.y;
+        continue;
+      }
+      nx = sign > 0 ? s.x - W / 2 : s.x + s.w + W / 2;
+      this.vx = 0;
+    }
+    this.x = nx;
+  }
+
+  // Returns the downward speed at the moment of landing, or 0.
+  moveY(dy, world) {
+    const wasOnGround = this.onGround;
+    const prevY = this.y;
+    this.y += dy;
+    this.onGround = false;
+    let landed = false;
+    for (const s of world.colliders()) {
+      if (!this.overlaps(s)) continue;
+      if (dy >= 0 && prevY <= s.y + 1) {
+        this.y = s.y;
+        landed = true;
+      } else if (dy < 0 && prevY - H >= s.y + s.h - 1) {
+        this.y = s.y + s.h + H;
+        this.vy = 0;
+      }
+    }
+    const g = world.ground(this.x);
+    if (this.y >= g || (wasOnGround && !landed && this.vy >= 0 && this.y > g - SNAP)) {
+      this.y = g;
+      landed = true;
+    }
+    if (!landed) return 0;
+    const impact = this.vy;
+    this.vy = 0;
+    this.onGround = true;
+    return impact;
+  }
+
+  // Grabs the top corner of a rectangle in front of the hands and climbs it.
+  tryLedge(world) {
+    if (this.vy < -300) return;
+    const f = this.facing;
+    const front = this.x + (f * W) / 2;
+    const hand = this.y - H - 4;
+    const colliders = world.colliders();
+    for (const s of colliders) {
+      const cx = f > 0 ? s.x : s.x + s.w;
+      if (Math.abs(front - cx) > 9) continue;
+      if (s.y < hand - 14 || s.y > hand + 22) continue;
+      const tx = cx + f * (W / 2 + 4);
+      if (colliders.some((o) => o !== s && this.overlaps(o, tx, s.y - 0.5))) continue;
+      this.state = 'climb';
+      this.climb = { t: 0, x0: cx - (f * W) / 2, y0: s.y + H + 2, x1: tx, y1: s.y };
+      this.x = this.climb.x0;
+      this.y = this.climb.y0;
+      this.vx = 0;
+      this.vy = 0;
+      return;
+    }
+  }
+
+  updateClimb(dt) {
+    const c = this.climb;
+    c.t += dt;
+    const p = clamp01(c.t / CLIMB_TIME);
+    this.y = lerp(c.y0, c.y1, smooth(clamp01((p - 0.15) / 0.6)));
+    this.x = lerp(c.x0, c.x1, smooth(clamp01((p - 0.55) / 0.45)));
+    if (p >= 1) {
+      this.state = 'normal';
+      this.onGround = true;
+    }
+  }
+
+  pose() {
+    const k = Math.min(1, Math.abs(this.vx) / RUN);
+    const p = {
+      lean: 0, bob: 0,
+      legs: [[0.08, 0.1], [-0.08, 0.1]],
+      arms: [[0.08, 0.25], [-0.08, 0.25]],
+    };
+    if (this.state === 'climb') {
+      const t = clamp01(this.climb.t / CLIMB_TIME);
+      p.arms = [[2.9 - t * 1.6, 0.2 + t], [2.7 - t * 1.6, 0.3 + t]];
+      p.legs = [[0.2 + t * 0.9, 0.3 + t * 1.2], [-0.1, 0.2 + t * 0.4]];
+      p.lean = 0.25 * t;
+    } else if (!this.onGround) {
+      const rising = this.vy < 0;
+      p.legs = rising ? [[0.7, 1.3], [-0.25, 0.5]] : [[0.35, 0.6], [-0.1, 0.3]];
+      p.arms = rising ? [[-0.7, 0.4], [1.2, 0.5]] : [[2.4, 0.3], [2.0, 0.4]];
+      p.lean = 0.08;
+    } else if (k > 0.05) {
+      const phi = this.stride / 9;
+      const s = Math.sin(phi);
+      p.legs = [
+        [s * 0.75 * k, k * (0.25 + 0.75 * (0.5 + 0.5 * Math.cos(phi)))],
+        [-s * 0.75 * k, k * (0.25 + 0.75 * (0.5 - 0.5 * Math.cos(phi)))],
+      ];
+      p.arms = [[-s * 0.7 * k, 0.6], [s * 0.7 * k, 0.6]];
+      p.lean = 0.12 * k;
+      p.bob = -Math.abs(Math.cos(phi)) * 1.6 * k;
+    } else {
+      p.bob = Math.sin(this.time * 2.2) * 0.4;
+    }
+    return p;
+  }
+
+  draw(b) {
+    const p = this.pose();
+    b.push().translate(this.x, this.y).scale(this.facing, 1);
+    b.style(0.01, 0.02);
+    const hip = [0, -19 + p.bob];
+    for (const [thigh, knee] of p.legs) {
+      const kx = hip[0] + Math.sin(thigh) * 10;
+      const ky = hip[1] + Math.cos(thigh) * 10;
+      const shin = thigh - knee;
+      b.limb(hip[0], hip[1], kx, ky, 4.2);
+      b.limb(kx, ky, kx + Math.sin(shin) * 10.5, ky + Math.cos(shin) * 10.5, 3.8);
+    }
+    b.push().translate(hip[0], hip[1]).rotate(p.lean);
+    b.taper(0, 1, 0, -17, 7.5, 9.5);
+    for (const [upper, elbow] of p.arms) {
+      const ex = Math.sin(upper) * 8.5;
+      const ey = -14 + Math.cos(upper) * 8.5;
+      const fore = upper + elbow;
+      b.limb(0, -14, ex, ey, 3.4);
+      b.limb(ex, ey, ex + Math.sin(fore) * 8.5, ey + Math.cos(fore) * 8.5, 3);
+    }
+    b.circle(1.5, -27, 11, 22);
+    const blink = this.time % 4.3 < 0.12;
+    b.style(1, 0);
+    b.ellipse(5, -28, 1.7, blink ? 0.3 : 1.7, 10);
+    b.ellipse(9.2, -28, 1.5, blink ? 0.3 : 1.6, 10);
+    b.pop();
+    b.pop();
+  }
+}

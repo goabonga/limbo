@@ -8,6 +8,15 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   blurred parallax forest layers for depth of field, and an old film
   post-process (vignette, grain, flicker, dust and scratches).
 - Procedural, deterministic scenery.
+- Playable boy with run and jump, who automatically grabs and climbs
+  ledges within reach.
+
+## Controls
+
+| Action | Keyboard                    | Gamepad      |
+| ------ | --------------------------- | ------------ |
+| Move   | Arrows, WASD (ZQSD on AZERTY) | Stick, D-pad |
+| Jump   | Space, Up, W                | A            |
 
 ## Run
 
@@ -18,3 +27,4 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000> in a browser supporting WebGL2.
+Append `?x=<position>` to the URL to start further in the level.

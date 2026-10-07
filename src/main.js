@@ -1,29 +1,28 @@
 import { Renderer } from './renderer.js';
-import { buildBackground } from './background.js';
-import { level, buildLevel } from './level.js';
+import { Game } from './game.js';
+import { input } from './input.js';
+import { level } from './level.js';
 
-const renderer = new Renderer(document.getElementById('game'));
-const { gl } = renderer;
-const background = buildBackground(gl, level.width);
-const ground = buildLevel(gl, level);
+const STEP = 1 / 120;
 
-const camera = { x: level.start.x, y: level.start.y - 130 };
+const game = new Game(new Renderer(document.getElementById('game')), level);
+// Test hook: ?x=<n> starts the player further in the level.
+const startX = Number(new URLSearchParams(location.search).get('x'));
+if (startX) game.player.x = game.camera.x = startX;
+
+let last = performance.now();
+let acc = 0;
 
 function frame(now) {
-  const time = now / 1000;
-  renderer.frame({
-    time,
-    background: (r) => {
-      for (const layer of background.layers) {
-        r.draw(layer.batch, camera.x, camera.y, layer.parallax, layer.zoom);
-      }
-    },
-    scene: (r) => {
-      r.draw(ground, camera.x, camera.y);
-      const fg = background.foreground;
-      r.draw(fg.batch, camera.x, camera.y, fg.parallax, fg.zoom);
-    },
-  });
+  acc += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  input.update();
+  while (acc >= STEP) {
+    game.update(STEP, input);
+    input.endFrame();
+    acc -= STEP;
+  }
+  game.render();
   requestAnimationFrame(frame);
 }
 
