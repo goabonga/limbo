@@ -20,6 +20,9 @@ export const level = {
   waters: [
     { x1: 2500, x2: 2860, y: 20 },
   ],
+  spiders: [
+    { x1: 3250, x2: 3950 },
+  ],
   boxes: [
     { x: 1640, size: 64 },
   ],
@@ -27,7 +30,7 @@ export const level = {
     { x: 1320 },
   ],
   // Respawn positions, activated when the boy walks past them.
-  checkpoints: [1150, 1560, 2450],
+  checkpoints: [1150, 1560, 2450, 3050],
 };
 
 export const GROUND_SHADE = 0.02;

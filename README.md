@@ -16,6 +16,8 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   checkpoint with the level restored as it was.
 - A dark pond crossed on stepping stones: the boy cannot swim and
   drowns if he falls in.
+- A giant spider hidden above the canopy that stabs a leg where the boy
+  is heading: only a boy who keeps moving gets through.
 
 ## Controls
 
