@@ -10,6 +10,7 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 - Procedural, deterministic scenery.
 - Playable boy with run and jump, who automatically grabs and climbs
   ledges within reach.
+- Wooden crates to push, pull and climb on to reach high ledges.
 
 ## Controls
 
@@ -17,6 +18,7 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 | ------ | --------------------------- | ------------ |
 | Move   | Arrows, WASD (ZQSD on AZERTY) | Stick, D-pad |
 | Jump   | Space, Up, W                | A            |
+| Grab   | Shift, Ctrl, E (hold)       | X, RB, RT    |
 
 ## Run
 

@@ -4,6 +4,8 @@ export const PLAYER_HEIGHT = 56;
 const W = PLAYER_WIDTH;
 const H = PLAYER_HEIGHT;
 const RUN = 190;
+const PUSH = 95;
+const PULL = 80;
 const ACCEL_GROUND = 1500;
 const ACCEL_AIR = 700;
 const GRAVITY = 2000;
@@ -38,6 +40,8 @@ export class Player {
     this.stride = 0;
     this.time = 0;
     this.climb = null;
+    this.grab = null;
+    this.pushing = false;
   }
 
   overlaps(s, x = this.x, y = this.y) {
@@ -51,8 +55,17 @@ export class Player {
       return;
     }
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (dir) this.facing = dir;
-    this.vx = approach(this.vx, dir * RUN, (this.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
+    let box = this.onGround ? this.boxInFront(world) : null;
+    this.grab = input.action && box ? box : null;
+    if (dir && !this.grab && dir !== this.facing) {
+      this.facing = dir;
+      box = this.onGround ? this.boxInFront(world) : null;
+    }
+    this.pushing = !!box && dir === this.facing;
+    let speed = RUN;
+    if (this.pushing) speed = PUSH;
+    else if (this.grab && dir) speed = PULL;
+    this.vx = approach(this.vx, dir * speed, (this.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
 
     this.jumpBuffer = input.jumpPressed ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt);
     this.airTime = this.onGround ? 0 : this.airTime + dt;
@@ -64,7 +77,17 @@ export class Player {
     }
     this.vy = Math.min(this.vy + GRAVITY * dt, MAX_FALL);
 
-    this.moveX(this.vx * dt, world);
+    const dx = this.vx * dt;
+    if (this.pushing) {
+      box.moveX(dx, world);
+      this.moveX(dx, world);
+    } else if (this.grab && dx * this.facing < 0) {
+      const before = this.x;
+      this.moveX(dx, world);
+      this.grab.moveX(this.x - before, world);
+    } else {
+      this.moveX(dx, world);
+    }
     this.moveY(this.vy * dt, world);
     if (!this.onGround) this.tryLedge(world);
     if (this.onGround) this.stride += Math.abs(this.vx) * dt;
@@ -119,6 +142,15 @@ export class Player {
     return impact;
   }
 
+  // Crate touching the boy's front at body height, if any.
+  boxInFront(world) {
+    const front = this.x + (this.facing * W) / 2;
+    return world.boxes.find((b) => {
+      const edge = this.facing > 0 ? b.x : b.x + b.w;
+      return Math.abs(front - edge) < 2.5 && b.y < this.y - 4 && b.y + b.h > this.y - H;
+    }) ?? null;
+  }
+
   // Grabs the top corner of a rectangle in front of the hands and climbs it.
   tryLedge(world) {
     if (this.vy < -300) return;
@@ -166,6 +198,15 @@ export class Player {
       p.arms = [[2.9 - t * 1.6, 0.2 + t], [2.7 - t * 1.6, 0.3 + t]];
       p.legs = [[0.2 + t * 0.9, 0.3 + t * 1.2], [-0.1, 0.2 + t * 0.4]];
       p.lean = 0.25 * t;
+    } else if (this.pushing || this.grab) {
+      const phi = this.stride / 7;
+      const s = Math.sin(phi) * k * 2;
+      const pulling = !this.pushing && Math.abs(this.vx) > 1;
+      p.lean = pulling ? -0.2 : 0.35;
+      p.legs = pulling
+        ? [[0.35 + s * 0.4, 0.3], [0.1 - s * 0.4, 0.3]]
+        : [[-0.3 + s * 0.5, 0.5], [-0.5 - s * 0.5, 0.3]];
+      p.arms = [[1.35, 0.15], [1.25, 0.2]];
     } else if (!this.onGround) {
       const rising = this.vy < 0;
       p.legs = rising ? [[0.7, 1.3], [-0.25, 0.5]] : [[0.35, 0.6], [-0.1, 0.3]];

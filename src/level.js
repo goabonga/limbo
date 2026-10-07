@@ -13,6 +13,10 @@ export const level = {
   // Rocks, ledges and overhangs: axis-aligned rectangles (x, y = top-left).
   solids: [
     { x: 880, y: -110, w: 170, h: 160 },
+    { x: 1900, y: -190, w: 500, h: 240 },
+  ],
+  boxes: [
+    { x: 1640, size: 64 },
   ],
 };
 

@@ -24,6 +24,7 @@ export class Game {
   update(dt, input) {
     this.time += dt;
     const p = this.player;
+    this.world.update(dt);
     p.update(dt, input, this.world);
     const minX = 40;
     const maxX = this.data.width - 40;
@@ -39,6 +40,7 @@ export class Game {
   render() {
     const { camera, background } = this;
     const b = this.dynamic.clear();
+    for (const box of this.world.boxes) box.draw(b);
     this.player.draw(b);
     b.upload();
     this.renderer.frame({
