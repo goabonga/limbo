@@ -44,6 +44,7 @@ export class Player {
     this.grab = null;
     this.pushing = false;
     this.cause = null;
+    this.deadTime = 0;
   }
 
   get alive() {
@@ -62,7 +63,11 @@ export class Player {
 
   update(dt, input, world) {
     this.time += dt;
-    if (!this.alive) return;
+    if (!this.alive) {
+      this.deadTime += dt;
+      if (this.cause === 'drown') this.y += 24 * dt;
+      return;
+    }
     if (this.state === 'climb') {
       this.updateClimb(dt);
       return;
@@ -223,6 +228,9 @@ export class Player {
         ? [[0.35 + s * 0.4, 0.3], [0.1 - s * 0.4, 0.3]]
         : [[-0.3 + s * 0.5, 0.5], [-0.5 - s * 0.5, 0.3]];
       p.arms = [[1.35, 0.15], [1.25, 0.2]];
+    } else if (!this.alive) {
+      p.legs = [[0.3, 0.5], [-0.2, 0.3]];
+      p.arms = [[2.6, 0.2], [2.3, 0.3]];
     } else if (!this.onGround) {
       const rising = this.vy < 0;
       p.legs = rising ? [[0.7, 1.3], [-0.25, 0.5]] : [[0.35, 0.6], [-0.1, 0.3]];
@@ -267,7 +275,7 @@ export class Player {
     }
     b.circle(1.5, -27, 11, 22);
     const blink = this.time % 4.3 < 0.12;
-    b.style(1, 0);
+    b.style(1, 0, this.alive ? 1 : Math.max(0, 1 - this.deadTime / 1.2));
     b.ellipse(5, -28, 1.7, blink ? 0.3 : 1.7, 10);
     b.ellipse(9.2, -28, 1.5, blink ? 0.3 : 1.6, 10);
     b.pop();

@@ -14,6 +14,8 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 - Bear traps that snap on the boy (or on a crate pushed into them) and
   deadly falls; the body breaks apart and the boy respawns at the last
   checkpoint with the level restored as it was.
+- A dark pond crossed on stepping stones: the boy cannot swim and
+  drowns if he falls in.
 
 ## Controls
 

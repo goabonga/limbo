@@ -2,6 +2,7 @@ import { groundAt } from './level.js';
 
 import { Box } from './box.js';
 import { BearTrap } from './trap.js';
+import { Water } from './water.js';
 
 // Collision data (terrain heightfield, static rectangles, crates) and hazards.
 export class World {
@@ -10,6 +11,7 @@ export class World {
     this.solids = data.solids;
     this.boxes = data.boxes.map((box) => new Box(box, this));
     this.traps = data.traps.map((trap) => new BearTrap(trap, this));
+    this.waters = data.waters.map((water) => new Water(water));
   }
 
   ground(x) {
@@ -27,6 +29,7 @@ export class World {
   // Hazards are checked after the player moved.
   updateHazards(dt, player) {
     for (const trap of this.traps) trap.update(dt, this, player);
+    for (const water of this.waters) water.update(dt, player);
   }
 
   // State restored when the boy respawns at a checkpoint.
@@ -48,5 +51,10 @@ export class World {
   draw(b) {
     for (const trap of this.traps) trap.draw(b);
     for (const box of this.boxes) box.draw(b);
+  }
+
+  // Drawn over the boy so that he disappears under the surface.
+  drawOverlay(b) {
+    for (const water of this.waters) water.draw(b);
   }
 }

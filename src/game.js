@@ -11,7 +11,8 @@ const DEATH_FADE_START = 1.4;
 const DEATH_FADE_TIME = 0.7;
 const FADE_IN_SPEED = 1.2;
 
-const BURST = { trap: 1, fall: 0.35 };
+// Strength of the body breaking apart; drowned bodies stay whole.
+const BURST = { trap: 1, fall: 0.35, drown: 0 };
 
 export class Game {
   constructor(renderer, data) {
@@ -49,7 +50,8 @@ export class Game {
       this.reachCheckpoint();
       this.fade = Math.max(0, this.fade - dt * FADE_IN_SPEED);
     } else {
-      if (this.deathTime === 0) this.gibs.burst(p, BURST[p.cause] ?? 1);
+      const force = BURST[p.cause] ?? 1;
+      if (this.deathTime === 0 && force > 0) this.gibs.burst(p, force);
       this.deathTime += dt;
       this.fade = Math.min(1, Math.max(0, (this.deathTime - DEATH_FADE_START) / DEATH_FADE_TIME));
       if (this.deathTime > DEATH_FADE_START + DEATH_FADE_TIME + 0.3) this.respawn();
@@ -84,8 +86,9 @@ export class Game {
     const { camera, background } = this;
     const b = this.dynamic.clear();
     this.world.draw(b);
-    if (this.player.alive) this.player.draw(b);
+    if (this.player.alive || BURST[this.player.cause] === 0) this.player.draw(b);
     this.gibs.draw(b);
+    this.world.drawOverlay(b);
     b.upload();
     this.renderer.frame({
       time: this.time,
