@@ -8,7 +8,7 @@ export const level = {
   terrain: [
     [-1200, -40], [-300, -20], [150, 0], [500, 8], [800, -12], [1100, 0],
     [1600, 0], [2400, 0], [2500, 0], [2508, 170], [2852, 170], [2860, 0], [3000, -14], [3300, 0], [3700, 6],
-    [4100, 0], [4800, 0], [5300, 0], [5700, -10], [6400, -24], [7600, -40],
+    [4100, 0], [4200, 0], [4206, 420], [4514, 420], [4520, 0], [4800, 0], [5300, 0], [5700, -10], [6400, -24], [7600, -40],
   ],
   // Rocks, ledges and overhangs: axis-aligned rectangles (x, y = top-left).
   solids: [
@@ -23,6 +23,12 @@ export const level = {
   spiders: [
     { x1: 3250, x2: 3950 },
   ],
+  ropes: [
+    { x: 4360, y: -470, length: 400, swing: 0.45 },
+  ],
+  spikes: [
+    { x1: 4206, x2: 4514, y: 420 },
+  ],
   boxes: [
     { x: 1640, size: 64 },
   ],
@@ -30,7 +36,7 @@ export const level = {
     { x: 1320 },
   ],
   // Respawn positions, activated when the boy walks past them.
-  checkpoints: [1150, 1560, 2450, 3050],
+  checkpoints: [1150, 1560, 2450, 3050, 4050, 4600],
 };
 
 export const GROUND_SHADE = 0.02;

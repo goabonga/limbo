@@ -17,6 +17,9 @@ const COYOTE = 0.08;
 const JUMP_BUFFER = 0.12;
 const CLIMB_TIME = 0.55;
 const FALL_KILL = 1150;
+const HAND = 50;
+const ROPE_REACH = 16;
+const ROPE_RELEASE_JUMP = 380;
 
 const approach = (v, target, delta) => (v < target ? Math.min(v + delta, target) : Math.max(v - delta, target));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -41,10 +44,14 @@ export class Player {
     this.stride = 0;
     this.time = 0;
     this.climb = null;
+    if (this.rope) this.rope.holder = null;
     this.grab = null;
     this.pushing = false;
     this.cause = null;
     this.deadTime = 0;
+    this.rope = null;
+    this.ropeD = 0;
+    this.ropeCooldown = 0;
   }
 
   get alive() {
@@ -73,6 +80,11 @@ export class Player {
       return;
     }
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    this.ropeCooldown = Math.max(0, this.ropeCooldown - dt);
+    if (this.state === 'rope') {
+      this.updateRope(dir, input);
+      return;
+    }
     let box = this.onGround ? this.boxInFront(world) : null;
     this.grab = input.action && box ? box : null;
     if (dir && !this.grab && dir !== this.facing) {
@@ -111,6 +123,7 @@ export class Player {
       return;
     }
     if (!this.onGround) this.tryLedge(world);
+    if (!this.onGround && this.state === 'normal') this.tryRope(world);
     if (this.onGround) this.stride += Math.abs(this.vx) * dt;
   }
 
@@ -195,6 +208,50 @@ export class Player {
     }
   }
 
+  tryRope(world) {
+    if (this.ropeCooldown > 0) return;
+    for (const rope of world.ropes) {
+      const { d, dist } = rope.nearest(this.x, this.y - HAND);
+      if (dist > ROPE_REACH || d < 60 || rope.holder) continue;
+      this.state = 'rope';
+      this.rope = rope;
+      this.ropeD = Math.min(d, rope.length - 6);
+      rope.holder = this;
+      // Momentum carries over to the rope.
+      rope.omega += (this.vx * Math.cos(rope.angle)) / this.ropeD;
+      this.vx = 0;
+      this.vy = 0;
+      this.followRope();
+      return;
+    }
+  }
+
+  followRope() {
+    const [x, y] = this.rope.point(this.ropeD);
+    this.x = x;
+    this.y = y + HAND;
+  }
+
+  updateRope(dir, input) {
+    const rope = this.rope;
+    if (dir) this.facing = dir;
+    rope.pump = dir;
+    if (input.jumpPressed) {
+      const speed = rope.omega * this.ropeD;
+      this.vx = Math.cos(rope.angle) * speed;
+      this.vy = -Math.sin(rope.angle) * speed - ROPE_RELEASE_JUMP;
+      rope.holder = null;
+      rope.pump = 0;
+      this.rope = null;
+      this.state = 'normal';
+      this.onGround = false;
+      this.airTime = 1;
+      this.ropeCooldown = 0.35;
+      return;
+    }
+    this.followRope();
+  }
+
   updateClimb(dt) {
     const c = this.climb;
     c.t += dt;
@@ -228,6 +285,10 @@ export class Player {
         ? [[0.35 + s * 0.4, 0.3], [0.1 - s * 0.4, 0.3]]
         : [[-0.3 + s * 0.5, 0.5], [-0.5 - s * 0.5, 0.3]];
       p.arms = [[1.35, 0.15], [1.25, 0.2]];
+    } else if (this.state === 'rope') {
+      const swing = Math.sin(this.time * 3) * 0.15;
+      p.arms = [[2.95, 0.05], [3.1, 0.05]];
+      p.legs = [[0.35 + swing, 0.6], [-0.1 - swing, 0.3]];
     } else if (!this.alive) {
       p.legs = [[0.3, 0.5], [-0.2, 0.3]];
       p.arms = [[2.6, 0.2], [2.3, 0.3]];
@@ -254,7 +315,14 @@ export class Player {
 
   draw(b) {
     const p = this.pose();
-    b.push().translate(this.x, this.y).scale(this.facing, 1);
+    b.push();
+    if (this.state === 'rope') {
+      // Hang along the rope, pivoting around the hands.
+      b.translate(this.x, this.y - HAND).rotate(-this.rope.angle).translate(0, HAND);
+    } else {
+      b.translate(this.x, this.y);
+    }
+    b.scale(this.facing, 1);
     b.style(0.01, 0.02);
     const hip = [0, -19 + p.bob];
     for (const [thigh, knee] of p.legs) {

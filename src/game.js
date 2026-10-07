@@ -12,7 +12,7 @@ const DEATH_FADE_TIME = 0.7;
 const FADE_IN_SPEED = 1.2;
 
 // Strength of the body breaking apart; drowned bodies stay whole.
-const BURST = { trap: 1, fall: 0.35, drown: 0 };
+const BURST = { trap: 1, spikes: 0.8, fall: 0.35, drown: 0 };
 
 export class Game {
   constructor(renderer, data) {

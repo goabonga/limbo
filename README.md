@@ -18,6 +18,8 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   drowns if he falls in.
 - A giant spider hidden above the canopy that stabs a leg where the boy
   is heading: only a boy who keeps moving gets through.
+- A pit full of stakes crossed by swinging on a rope: the boy grabs it
+  mid-air, pumps with the direction keys and lets go with jump.
 
 ## Controls
 
