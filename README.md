@@ -10,6 +10,9 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 - Procedural, deterministic scenery.
 - Title screen with the boy waking up in the grass, and an ending where
   he finds his sister at the edge of the forest.
+- Procedural WebAudio soundscape: wind, low drone, footsteps, landings,
+  snapping traps, splashes and the spider's strikes (starts on the first
+  key press or click).
 - Playable boy with run and jump, who automatically grabs and climbs
   ledges within reach.
 - Wooden crates to push, pull and climb on to reach high ledges.
