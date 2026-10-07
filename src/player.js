@@ -365,6 +365,19 @@ export class Player {
       b.limb(ex, ey, ex + Math.sin(fore) * 8.5, ey + Math.cos(fore) * 8.5, 3);
     }
     b.circle(1.5, -27, 11, 22);
+    // Pointed hood with a tassel, and a scarf trailing in the wind.
+    b.tri(-3, -37.5, -8.5, -28, -17, -44);
+    b.circle(-17.5, -44.5, 2.4, 8);
+    const flutter = 0.35 + Math.min(1, Math.abs(this.vx) / RUN) * 0.65;
+    let sx = -2;
+    let sy = -16;
+    for (let i = 1; i <= 5; i++) {
+      const nx = -2 - i * 4.2 * flutter;
+      const ny = -16 + i * (1.6 - flutter) + Math.sin(this.time * 9 - i * 0.9) * 1.4 * flutter;
+      b.taper(sx, sy, nx, ny, 4.2 - i * 0.5, 3.8 - i * 0.55);
+      sx = nx;
+      sy = ny;
+    }
     let open = this.time % 4.3 < 0.12 ? 0 : 1;
     if (this.state === 'asleep') open = clamp01((this.time - EYES_OPEN_AT) / 0.4);
     const glow = this.alive ? Math.min(1, open * 3) : Math.max(0, 1 - this.deadTime / 1.2);

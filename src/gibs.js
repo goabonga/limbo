@@ -77,6 +77,10 @@ export class Gibs {
         else b.circle(0, 0, p.w, 8);
       } else if (p.kind === 'head') {
         b.circle(0, 0, p.w, 20);
+        b.push().scale(p.facing, 1);
+        b.tri(-4.5, -10.5, -10, -1, -18.5, -17);
+        b.circle(-19, -17.5, 2.4, 8);
+        b.pop();
         const glow = Math.max(0, 1 - p.age / 1.2);
         if (glow > 0) {
           b.scale(p.facing, 1).style(1, 0, glow);
