@@ -2,6 +2,7 @@ import { Batch } from './batch.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Gibs } from './gibs.js';
+import { drawGirl } from './girl.js';
 import { buildBackground } from './background.js';
 import { buildLevel } from './level.js';
 
@@ -10,6 +11,10 @@ const LOOK_AHEAD = 70;
 const DEATH_FADE_START = 1.4;
 const DEATH_FADE_TIME = 0.7;
 const FADE_IN_SPEED = 1.2;
+const TITLE_MIN_TIME = 1.5;
+const END_FADE_START = 2.5;
+const END_FADE_TIME = 3;
+const IDLE = { left: false, right: false, action: false, jumpPressed: false };
 
 // Strength of the body breaking apart; drowned bodies stay whole.
 const BURST = { trap: 1, spikes: 0.8, fall: 0.35, drown: 0 };
@@ -30,11 +35,38 @@ export class Game {
     this.time = 0;
     this.deathTime = 0;
     this.fade = 1;
+    this.endTime = 0;
+    // title -> play -> ending -> done
+    this.phase = 'title';
+    this.player.sleep();
+  }
+
+  skipIntro() {
+    this.phase = 'play';
+    this.player.state = 'normal';
+  }
+
+  scriptedInput(input) {
+    if (this.phase === 'title') {
+      if (this.time > TITLE_MIN_TIME && input.anyPressed) {
+        this.phase = 'play';
+        this.player.wake();
+      }
+      return IDLE;
+    }
+    if (this.phase === 'play' && this.player.alive && this.player.x > this.data.ending.trigger) {
+      this.phase = 'ending';
+    }
+    if (this.phase === 'ending' || this.phase === 'done') {
+      return { ...IDLE, right: this.player.x < this.data.ending.stop };
+    }
+    return input;
   }
 
   update(dt, input) {
     this.time += dt;
     const p = this.player;
+    input = this.scriptedInput(input);
     this.world.update(dt);
     p.update(dt, input, this.world);
     const minX = 40;
@@ -46,7 +78,11 @@ export class Game {
     this.world.updateHazards(dt, p);
     this.gibs.update(dt, this.world);
 
-    if (p.alive) {
+    if (this.phase === 'ending' || this.phase === 'done') {
+      this.endTime += dt;
+      this.fade = Math.min(1, Math.max(0, (this.endTime - END_FADE_START) / END_FADE_TIME));
+      if (this.fade >= 1) this.phase = 'done';
+    } else if (p.alive) {
       this.reachCheckpoint();
       this.fade = Math.max(0, this.fade - dt * FADE_IN_SPEED);
     } else {
@@ -86,6 +122,8 @@ export class Game {
     const { camera, background } = this;
     const b = this.dynamic.clear();
     this.world.draw(b);
+    const { girl } = this.data.ending;
+    drawGirl(b, girl, this.world.ground(girl), this.time);
     if (this.player.alive || BURST[this.player.cause] === 0) this.player.draw(b);
     this.gibs.draw(b);
     this.world.drawOverlay(b);

@@ -17,6 +17,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => held.delete(e.code));
 addEventListener('blur', () => held.clear());
+addEventListener('pointerdown', () => pressed.add('Pointer'));
 
 const pad = { left: false, right: false, jump: false, action: false, jumpPressed: false, any: false };
 

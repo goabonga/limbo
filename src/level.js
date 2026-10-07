@@ -41,6 +41,8 @@ export const level = {
   ],
   // Respawn positions, activated when the boy walks past them.
   checkpoints: [1150, 1560, 2450, 3050, 4050, 4600],
+  // Past the trigger the boy walks on his own to the girl.
+  ending: { trigger: 5700, stop: 5880, girl: 5960 },
 };
 
 export const GROUND_SHADE = 0.02;

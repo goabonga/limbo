@@ -20,6 +20,8 @@ const FALL_KILL = 1150;
 const HAND = 50;
 const ROPE_REACH = 16;
 const ROPE_RELEASE_JUMP = 380;
+const WAKE_TIME = 1.1;
+const EYES_OPEN_AT = 2.2;
 
 const approach = (v, target, delta) => (v < target ? Math.min(v + delta, target) : Math.max(v - delta, target));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -58,6 +60,18 @@ export class Player {
     return this.state !== 'dead';
   }
 
+  // Lying in the grass, as the game opens.
+  sleep() {
+    this.state = 'asleep';
+    this.time = 0;
+    this.wakeT = 0;
+  }
+
+  wake() {
+    this.state = 'wake';
+    this.wakeT = 0;
+  }
+
   die(cause) {
     if (!this.alive) return;
     this.state = 'dead';
@@ -73,6 +87,12 @@ export class Player {
     if (!this.alive) {
       this.deadTime += dt;
       if (this.cause === 'drown') this.y += 24 * dt;
+      return;
+    }
+    if (this.state === 'asleep') return;
+    if (this.state === 'wake') {
+      this.wakeT += dt;
+      if (this.wakeT >= WAKE_TIME) this.state = 'normal';
       return;
     }
     if (this.state === 'climb') {
@@ -320,7 +340,10 @@ export class Player {
       // Hang along the rope, pivoting around the hands.
       b.translate(this.x, this.y - HAND).rotate(-this.rope.angle).translate(0, HAND);
     } else {
-      b.translate(this.x, this.y);
+      let lying = 0;
+      if (this.state === 'asleep') lying = 1;
+      else if (this.state === 'wake') lying = 1 - smooth(clamp01(this.wakeT / WAKE_TIME));
+      b.translate(this.x, this.y - 6 * lying).rotate((-Math.PI / 2) * lying);
     }
     b.scale(this.facing, 1);
     b.style(0.01, 0.02);
@@ -342,10 +365,12 @@ export class Player {
       b.limb(ex, ey, ex + Math.sin(fore) * 8.5, ey + Math.cos(fore) * 8.5, 3);
     }
     b.circle(1.5, -27, 11, 22);
-    const blink = this.time % 4.3 < 0.12;
-    b.style(1, 0, this.alive ? 1 : Math.max(0, 1 - this.deadTime / 1.2));
-    b.ellipse(5, -28, 1.7, blink ? 0.3 : 1.7, 10);
-    b.ellipse(9.2, -28, 1.5, blink ? 0.3 : 1.6, 10);
+    let open = this.time % 4.3 < 0.12 ? 0 : 1;
+    if (this.state === 'asleep') open = clamp01((this.time - EYES_OPEN_AT) / 0.4);
+    const glow = this.alive ? Math.min(1, open * 3) : Math.max(0, 1 - this.deadTime / 1.2);
+    b.style(1, 0, glow);
+    b.ellipse(5, -28, 1.7, lerp(0.3, 1.7, open), 10);
+    b.ellipse(9.2, -28, 1.5, lerp(0.3, 1.6, open), 10);
     b.pop();
     b.pop();
   }
