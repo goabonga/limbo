@@ -16,6 +16,8 @@ export const level = {
     { x: 1900, y: -190, w: 500, h: 240 },
     { x: 2578, y: -4, w: 58, h: 180 },
     { x: 2718, y: -4, w: 58, h: 180 },
+    // Low tunnel: too low to jump over the trap inside.
+    { x: 5000, y: -1100, w: 350, h: 1028 },
   ],
   waters: [
     { x1: 2500, x2: 2860, y: 20 },
@@ -31,9 +33,11 @@ export const level = {
   ],
   boxes: [
     { x: 1640, size: 64 },
+    { x: 4800, size: 64 },
   ],
   traps: [
     { x: 1320 },
+    { x: 5170 },
   ],
   // Respawn positions, activated when the boy walks past them.
   checkpoints: [1150, 1560, 2450, 3050, 4050, 4600],
@@ -72,9 +76,20 @@ export function buildLevel(gl, data) {
     b.tri(x - 1.6, y + 2, x + 1.6, y + 2, x + rnd.range(-0.6, 0.6) * h, y - h);
     if (rnd() < 0.03) b.ellipse(x, y + 1, rnd.range(4, 12), rnd.range(2, 5), 10);
   }
-  for (const s of data.solids) rock(b, rnd, s);
+  for (const s of data.solids) {
+    rock(b, rnd, s);
+    if (s.y + s.h < groundAt(terrain, s.x + s.w / 2) - 10) roots(b, rnd, s);
+  }
   b.upload(gl.STATIC_DRAW);
   return b;
+}
+
+// Short roots hanging under an overhang.
+function roots(b, rnd, s) {
+  const bottom = s.y + s.h;
+  for (let x = s.x + 6; x < s.x + s.w - 6; x += rnd.range(6, 18)) {
+    b.taper(x, bottom - 1, x + rnd.range(-3, 3), bottom + rnd.range(3, 9), 2.4, 0.6);
+  }
 }
 
 // Rectangle with a rough outline that never exceeds its collision box.

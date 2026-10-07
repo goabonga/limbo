@@ -20,6 +20,8 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   is heading: only a boy who keeps moving gets through.
 - A pit full of stakes crossed by swinging on a rope: the boy grabs it
   mid-air, pumps with the direction keys and lets go with jump.
+- A low tunnel hiding a bear trap that cannot be jumped over: push a
+  crate into it to spring it first.
 
 ## Controls
 
