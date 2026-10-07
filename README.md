@@ -11,6 +11,9 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 - Playable boy with run and jump, who automatically grabs and climbs
   ledges within reach.
 - Wooden crates to push, pull and climb on to reach high ledges.
+- Bear traps that snap on the boy (or on a crate pushed into them) and
+  deadly falls; the body breaks apart and the boy respawns at the last
+  checkpoint with the level restored as it was.
 
 ## Controls
 

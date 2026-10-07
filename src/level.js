@@ -18,6 +18,11 @@ export const level = {
   boxes: [
     { x: 1640, size: 64 },
   ],
+  traps: [
+    { x: 1320 },
+  ],
+  // Respawn positions, activated when the boy walks past them.
+  checkpoints: [1150, 1560, 2450],
 };
 
 export const GROUND_SHADE = 0.02;

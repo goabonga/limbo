@@ -1,11 +1,17 @@
 import { Batch } from './batch.js';
 import { World } from './world.js';
 import { Player } from './player.js';
+import { Gibs } from './gibs.js';
 import { buildBackground } from './background.js';
 import { buildLevel } from './level.js';
 
 const CAMERA_OFFSET_Y = -130;
 const LOOK_AHEAD = 70;
+const DEATH_FADE_START = 1.4;
+const DEATH_FADE_TIME = 0.7;
+const FADE_IN_SPEED = 1.2;
+
+const BURST = { trap: 1, fall: 0.35 };
 
 export class Game {
   constructor(renderer, data) {
@@ -17,8 +23,12 @@ export class Game {
     this.dynamic = new Batch(gl, 8192);
     this.world = new World(data);
     this.player = new Player(data.start.x, data.start.y);
+    this.gibs = new Gibs();
     this.camera = { x: data.start.x, y: data.start.y + CAMERA_OFFSET_Y };
+    this.checkpoint = { x: data.start.x, snapshot: this.world.snapshot() };
     this.time = 0;
+    this.deathTime = 0;
+    this.fade = 1;
   }
 
   update(dt, input) {
@@ -32,19 +42,54 @@ export class Game {
       p.x = Math.min(maxX, Math.max(minX, p.x));
       p.vx = 0;
     }
+    this.world.updateHazards(dt, p);
+    this.gibs.update(dt, this.world);
+
+    if (p.alive) {
+      this.reachCheckpoint();
+      this.fade = Math.max(0, this.fade - dt * FADE_IN_SPEED);
+    } else {
+      if (this.deathTime === 0) this.gibs.burst(p, BURST[p.cause] ?? 1);
+      this.deathTime += dt;
+      this.fade = Math.min(1, Math.max(0, (this.deathTime - DEATH_FADE_START) / DEATH_FADE_TIME));
+      if (this.deathTime > DEATH_FADE_START + DEATH_FADE_TIME + 0.3) this.respawn();
+    }
+
     const cam = this.camera;
     cam.x += (p.x + p.facing * LOOK_AHEAD - cam.x) * (1 - Math.exp(-dt * 2.5));
     cam.y += (p.y + CAMERA_OFFSET_Y - cam.y) * (1 - Math.exp(-dt * 2));
   }
 
+  reachCheckpoint() {
+    const p = this.player;
+    if (!p.onGround) return;
+    for (const x of this.data.checkpoints) {
+      if (x > this.checkpoint.x && p.x >= x) {
+        this.checkpoint = { x, snapshot: this.world.snapshot() };
+      }
+    }
+  }
+
+  respawn() {
+    const { x, snapshot } = this.checkpoint;
+    this.world.restore(snapshot);
+    this.player.reset(x, this.world.ground(x));
+    this.gibs.clear();
+    this.deathTime = 0;
+    this.camera.x = x + LOOK_AHEAD;
+    this.camera.y = this.player.y + CAMERA_OFFSET_Y;
+  }
+
   render() {
     const { camera, background } = this;
     const b = this.dynamic.clear();
-    for (const box of this.world.boxes) box.draw(b);
-    this.player.draw(b);
+    this.world.draw(b);
+    if (this.player.alive) this.player.draw(b);
+    this.gibs.draw(b);
     b.upload();
     this.renderer.frame({
       time: this.time,
+      fade: this.fade,
       background: (r) => {
         for (const layer of background.layers) {
           r.draw(layer.batch, camera.x, camera.y, layer.parallax, layer.zoom);

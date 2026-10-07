@@ -16,6 +16,7 @@ const SNAP = 12;
 const COYOTE = 0.08;
 const JUMP_BUFFER = 0.12;
 const CLIMB_TIME = 0.55;
+const FALL_KILL = 1150;
 
 const approach = (v, target, delta) => (v < target ? Math.min(v + delta, target) : Math.max(v - delta, target));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -42,6 +43,17 @@ export class Player {
     this.climb = null;
     this.grab = null;
     this.pushing = false;
+    this.cause = null;
+  }
+
+  get alive() {
+    return this.state !== 'dead';
+  }
+
+  die(cause) {
+    if (!this.alive) return;
+    this.state = 'dead';
+    this.cause = cause;
   }
 
   overlaps(s, x = this.x, y = this.y) {
@@ -50,6 +62,7 @@ export class Player {
 
   update(dt, input, world) {
     this.time += dt;
+    if (!this.alive) return;
     if (this.state === 'climb') {
       this.updateClimb(dt);
       return;
@@ -88,7 +101,10 @@ export class Player {
     } else {
       this.moveX(dx, world);
     }
-    this.moveY(this.vy * dt, world);
+    if (this.moveY(this.vy * dt, world) > FALL_KILL) {
+      this.die('fall');
+      return;
+    }
     if (!this.onGround) this.tryLedge(world);
     if (this.onGround) this.stride += Math.abs(this.vx) * dt;
   }
