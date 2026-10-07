@@ -1,7 +1,7 @@
 import { createContext, createProgram, createTarget, createMsaaTarget, deleteTarget } from './gl.js';
 
 // Height of the visible world, in world units, whatever the window size.
-export const VIEW_HEIGHT = 600;
+export const VIEW_HEIGHT = 520;
 
 // Shared by the sky and the geometry so silhouettes dissolve into the same fog.
 const FOG = `
