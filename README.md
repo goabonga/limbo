@@ -21,7 +21,7 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   color in the game, and the boy respawns at the last
   checkpoint with the level restored as it was.
 - A dark pond crossed on stepping stones: the boy cannot swim and
-  drowns if he falls in.
+  drowns if he falls in, air bubbles escaping as he sinks.
 - A giant spider hidden above the canopy that stabs a leg where the boy
   is heading: only a boy who keeps moving gets through.
 - A pit full of stakes crossed by swinging on a rope: the boy grabs it
