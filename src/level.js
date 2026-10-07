@@ -16,6 +16,8 @@ export const level = {
     { x: 1900, y: -190, w: 500, h: 240 },
     { x: 2578, y: -4, w: 58, h: 180 },
     { x: 2718, y: -4, w: 58, h: 180 },
+    // Low passage: the boy has to crawl under it.
+    { x: 3990, y: -900, w: 120, h: 856 },
     // Low tunnel: too low to jump over the trap inside.
     { x: 5000, y: -1100, w: 350, h: 1028 },
   ],
@@ -40,7 +42,7 @@ export const level = {
     { x: 5170 },
   ],
   // Respawn positions, activated when the boy walks past them.
-  checkpoints: [1150, 1560, 2450, 3050, 4050, 4600],
+  checkpoints: [1150, 1560, 2450, 3050, 4130, 4600],
   // Past the trigger the boy walks on his own to the girl.
   ending: { trigger: 5700, stop: 5880, girl: 5960 },
 };

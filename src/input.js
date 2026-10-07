@@ -2,6 +2,7 @@
 const KEYS = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
+  down: ['ArrowDown', 'KeyS'],
   jump: ['Space', 'ArrowUp', 'KeyW'],
   action: ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'KeyE'],
 };
@@ -19,20 +20,21 @@ addEventListener('keyup', (e) => held.delete(e.code));
 addEventListener('blur', () => held.clear());
 addEventListener('pointerdown', () => pressed.add('Pointer'));
 
-const pad = { left: false, right: false, jump: false, action: false, jumpPressed: false, any: false };
+const pad = { left: false, right: false, down: false, jump: false, action: false, jumpPressed: false, any: false };
 
 function pollGamepad() {
   const gp = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
   const wasJump = pad.jump;
   const wasAny = pad.any;
   if (!gp) {
-    pad.left = pad.right = pad.jump = pad.action = pad.jumpPressed = pad.any = false;
+    pad.left = pad.right = pad.down = pad.jump = pad.action = pad.jumpPressed = pad.any = false;
     return;
   }
   const axis = gp.axes[0] ?? 0;
   const button = (i) => !!gp.buttons[i]?.pressed;
   pad.left = axis < -0.35 || button(14);
   pad.right = axis > 0.35 || button(15);
+  pad.down = (gp.axes[1] ?? 0) > 0.5 || button(13);
   pad.jump = button(0);
   pad.action = button(2) || button(5) || button(7);
   pad.jumpPressed = pad.jump && !wasJump;
@@ -50,6 +52,9 @@ export const input = {
   },
   get right() {
     return isHeld('right') || pad.right;
+  },
+  get down() {
+    return isHeld('down') || pad.down;
   },
   get jumpPressed() {
     return wasPressed('jump') || pad.jumpPressed;

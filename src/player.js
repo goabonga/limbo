@@ -3,6 +3,8 @@ export const PLAYER_HEIGHT = 56;
 
 const W = PLAYER_WIDTH;
 const H = PLAYER_HEIGHT;
+const CROUCH_H = 38;
+const CRAWL = 75;
 const RUN = 190;
 const PUSH = 95;
 const PULL = 80;
@@ -49,11 +51,17 @@ export class Player {
     if (this.rope) this.rope.holder = null;
     this.grab = null;
     this.pushing = false;
+    this.crouching = false;
     this.cause = null;
     this.deadTime = 0;
     this.rope = null;
     this.ropeD = 0;
     this.ropeCooldown = 0;
+  }
+
+  // Collision height: lower while crouching.
+  get h() {
+    return this.crouching ? CROUCH_H : H;
   }
 
   get alive() {
@@ -79,7 +87,7 @@ export class Player {
   }
 
   overlaps(s, x = this.x, y = this.y) {
-    return x - W / 2 < s.x + s.w && x + W / 2 > s.x && y - H < s.y + s.h && y > s.y + 0.01;
+    return x - W / 2 < s.x + s.w && x + W / 2 > s.x && y - this.h < s.y + s.h && y > s.y + 0.01;
   }
 
   update(dt, input, world) {
@@ -112,14 +120,17 @@ export class Player {
       box = this.onGround ? this.boxInFront(world) : null;
     }
     this.pushing = !!box && dir === this.facing;
+    if (input.down && this.onGround && !this.grab) this.crouching = true;
+    else if (this.crouching && this.roomToStand(world)) this.crouching = false;
     let speed = RUN;
-    if (this.pushing) speed = PUSH;
+    if (this.crouching) speed = CRAWL;
+    else if (this.pushing) speed = PUSH;
     else if (this.grab && dir) speed = PULL;
     this.vx = approach(this.vx, dir * speed, (this.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
 
     this.jumpBuffer = input.jumpPressed ? JUMP_BUFFER : Math.max(0, this.jumpBuffer - dt);
     this.airTime = this.onGround ? 0 : this.airTime + dt;
-    if (this.jumpBuffer > 0 && this.airTime < COYOTE) {
+    if (this.jumpBuffer > 0 && this.airTime < COYOTE && !this.crouching) {
       this.vy = -JUMP;
       this.onGround = false;
       this.airTime = COYOTE;
@@ -179,8 +190,8 @@ export class Player {
       if (dy >= 0 && prevY <= s.y + 1) {
         this.y = s.y;
         landed = true;
-      } else if (dy < 0 && prevY - H >= s.y + s.h - 1) {
-        this.y = s.y + s.h + H;
+      } else if (dy < 0 && prevY - this.h >= s.y + s.h - 1) {
+        this.y = s.y + s.h + this.h;
         this.vy = 0;
       }
     }
@@ -196,12 +207,18 @@ export class Player {
     return impact;
   }
 
+  roomToStand(world) {
+    return !world.colliders().some((s) => {
+      return this.x - W / 2 < s.x + s.w && this.x + W / 2 > s.x && this.y - H < s.y + s.h && this.y > s.y + 0.01;
+    });
+  }
+
   // Crate touching the boy's front at body height, if any.
   boxInFront(world) {
     const front = this.x + (this.facing * W) / 2;
     return world.boxes.find((b) => {
       const edge = this.facing > 0 ? b.x : b.x + b.w;
-      return Math.abs(front - edge) < 2.5 && b.y < this.y - 4 && b.y + b.h > this.y - H;
+      return Math.abs(front - edge) < 2.5 && b.y < this.y - 4 && b.y + b.h > this.y - this.h;
     }) ?? null;
   }
 
@@ -287,7 +304,7 @@ export class Player {
   pose() {
     const k = Math.min(1, Math.abs(this.vx) / RUN);
     const p = {
-      lean: 0, bob: 0,
+      lean: 0, bob: 0, hip: -19,
       legs: [[0.08, 0.1], [-0.08, 0.1]],
       arms: [[0.08, 0.25], [-0.08, 0.25]],
     };
@@ -296,6 +313,13 @@ export class Player {
       p.arms = [[2.9 - t * 1.6, 0.2 + t], [2.7 - t * 1.6, 0.3 + t]];
       p.legs = [[0.2 + t * 0.9, 0.3 + t * 1.2], [-0.1, 0.2 + t * 0.4]];
       p.lean = 0.25 * t;
+    } else if (this.crouching) {
+      const phi = this.stride / 6;
+      const s = Math.sin(phi) * k;
+      p.hip = -11;
+      p.lean = 1.0;
+      p.legs = [[1.25 + s * 0.35, 2.3 - s * 0.2], [1.0 - s * 0.35, 2.1 + s * 0.2]];
+      p.arms = [[0.5 - s * 0.5, -0.3], [0.3 + s * 0.5, -0.3]];
     } else if (this.pushing || this.grab) {
       const phi = this.stride / 7;
       const s = Math.sin(phi) * k * 2;
@@ -347,7 +371,7 @@ export class Player {
     }
     b.scale(this.facing, 1);
     b.style(0.01, 0.02);
-    const hip = [0, -19 + p.bob];
+    const hip = [0, p.hip + p.bob];
     for (const [thigh, knee] of p.legs) {
       const kx = hip[0] + Math.sin(thigh) * 10;
       const ky = hip[1] + Math.cos(thigh) * 10;

@@ -15,6 +15,7 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   key press or click).
 - Playable boy with run and jump, who automatically grabs and climbs
   ledges within reach.
+- Crouching and crawling, needed to get under a low rock passage.
 - Wooden crates to push, pull and climb on to reach high ledges.
 - Bear traps that snap on the boy (or on a crate pushed into them) and
   deadly falls; the body breaks apart in a spray of red blood, the only
@@ -35,6 +36,7 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
 | ------ | --------------------------- | ------------ |
 | Move   | Arrows, WASD (ZQSD on AZERTY) | Stick, D-pad |
 | Jump   | Space, Up, W                | A            |
+| Crouch | Down, S (hold)              | Stick, D-pad |
 | Grab   | Shift, Ctrl, E (hold)       | X, RB, RT    |
 
 ## Run
