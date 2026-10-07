@@ -17,7 +17,8 @@ A WebGL homage to the monochrome puzzle-platformer LIMBO.
   ledges within reach.
 - Wooden crates to push, pull and climb on to reach high ledges.
 - Bear traps that snap on the boy (or on a crate pushed into them) and
-  deadly falls; the body breaks apart and the boy respawns at the last
+  deadly falls; the body breaks apart in a spray of red blood, the only
+  color in the game, and the boy respawns at the last
   checkpoint with the level restored as it was.
 - A dark pond crossed on stepping stones: the boy cannot swim and
   drowns if he falls in.

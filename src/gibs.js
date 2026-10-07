@@ -1,8 +1,9 @@
 const GRAVITY = 2000;
+const BLOOD = [0.42, 0.015, 0.02];
 
 const rand = (a, b) => a + (b - a) * Math.random();
 
-// Body parts and black droplets thrown around when the boy dies.
+// Body parts and red blood thrown around when the boy dies.
 export class Gibs {
   constructor() {
     this.pieces = [];
@@ -29,7 +30,9 @@ export class Gibs {
     part('rect', 0, -28, 9, 18);
     for (let i = 0; i < 2; i++) part('rect', 0, -10, 4, 18);
     for (let i = 0; i < 2; i++) part('rect', 0, -30, 3.2, 16);
-    for (let i = 0; i < 26 * force + 4; i++) {
+    // Pool spreading under where the boy stood.
+    this.pieces.push({ kind: 'pool', x, y, w: 14 + 26 * force, h: 0, age: 0, rest: true, a: 0 });
+    for (let i = 0; i < 40 * force + 6; i++) {
       part('drop', rand(-6, 6), rand(-48, -20), rand(0.8, 2.2), 0, {
         vx: rand(-1, 1) * 260 * force,
         vy: -rand(0.2, 1) * 520 * force,
@@ -72,7 +75,12 @@ export class Gibs {
     for (const p of this.pieces) {
       b.push().translate(p.x, p.y).rotate(p.a);
       b.style(0.01, 0.02);
-      if (p.kind === 'drop') {
+      if (p.kind === 'pool') {
+        const spread = 1 - Math.exp(-p.age * 1.5);
+        b.color(...BLOOD, 0.04);
+        b.ellipse(0, 0.5, p.w * spread, 2.2 * spread + 0.3, 16);
+      } else if (p.kind === 'drop') {
+        b.color(...BLOOD, 0.04);
         if (p.rest) b.ellipse(0, p.w * 0.6, p.w * 1.8, p.w * 0.5, 8);
         else b.circle(0, 0, p.w, 8);
       } else if (p.kind === 'head') {
@@ -89,6 +97,9 @@ export class Gibs {
         }
       } else {
         b.rect(-p.w / 2, -p.h / 2, p.w, p.h);
+        // Torn end.
+        b.color(...BLOOD, 0.04);
+        b.ellipse(0, -p.h / 2, p.w * 0.55, 1.6, 8);
       }
       b.pop();
     }
